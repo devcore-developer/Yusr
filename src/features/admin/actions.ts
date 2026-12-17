@@ -245,6 +245,14 @@ export async function createUser(formData: FormData) {
     const result = resolveSubmittedStages(formData, getUserStageGrant(currentUser))
     if ("error" in result) return { error: result.error }
     assignedStages = result.stages
+    // (إصلاح «يحتاج إلى تهيئة») الحساب القابل للتعيين لا يُنشأ بلا مراحل:
+    // النماذج السابقة بلا قائمة مراحل كانت تولّد حسابات تظهر «يحتاج إلى تهيئة»
+    // ومعطّلة عن إنشاء التقييمات. الإنشاء يُلزم بمرحلة واحدة على الأقل،
+    // والحسابات القائمة بلا مراحل تُكمل من تعديل الحساب (EditUserModal)
+    // أو من إعدادات المشرف نفسه — ولا يُفعّل حساب ناقص تلقائيًا أبدًا.
+    if (assignedStages.length === 0) {
+      return { error: "يجب اختيار مرحلة تعليمية واحدة على الأقل لهذا الدور — المراحل تحدد ما يمكن للحساب إنشاء تقييماته." }
+    }
   }
 
   try {

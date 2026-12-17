@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button"
 import { Modal } from "@/components/ui/Modal"
 import { Input } from "@/components/ui/Input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/Select"
+import { StageChecklist } from "@/components/ui/StageChecklist"
 import { createUser } from "@/features/admin/actions"
 import { UserPlus, Loader2 } from "lucide-react"
 
@@ -13,12 +14,15 @@ interface Branch {
   name: string
 }
 
+// الأدوار التي تدعم تعيين مراحل تعليمية متعدد (§2) — مطابقة لفرض الخادم في createUser
+const STAGE_ASSIGNABLE_ROLES = ["BRANCH_MANAGER", "QUALITY_ASSESSOR"]
+
 export function AddUserModal({ userRole, branches }: { userRole: string, branches: Branch[] }) {
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
 
-  const allowedRoles = userRole === "SCHOOL_MANAGER" 
+  const allowedRoles = userRole === "SCHOOL_MANAGER"
     ? [{ value: "BRANCH_MANAGER", label: "مدير قسم" }, { value: "QUALITY_ASSESSOR", label: "مشرف" }]
     : userRole === "BRANCH_MANAGER"
     ? [{ value: "QUALITY_ASSESSOR", label: "مشرف" }] // مشرف فقط
@@ -27,6 +31,10 @@ export function AddUserModal({ userRole, branches }: { userRole: string, branche
         { value: "BRANCH_MANAGER", label: "مدير قسم" },
         { value: "QUALITY_ASSESSOR", label: "مشرف" }
       ]
+
+  // الدور المختار — يتحكم في ظهور قائمة المراحل (نفس نمط صفحة إضافة المستخدم)
+  const [selectedRole, setSelectedRole] = useState(allowedRoles[0].value)
+  const showStages = STAGE_ASSIGNABLE_ROLES.includes(selectedRole)
 
   const handleSubmit = async (formData: FormData) => {
     setIsLoading(true)
@@ -43,7 +51,7 @@ export function AddUserModal({ userRole, branches }: { userRole: string, branche
   return (
     <>
       {/* تغيير نص الزر حسب الدور */}
-      <Button variant="primary" size="md" icon={<UserPlus className="w-4 h-4" />} onClick={() => setIsOpen(true)}>
+      <Button variant="primary" size="md" icon={<UserPlus className="w-4 h-4" />} onClick={() => { setError(""); setSelectedRole(allowedRoles[0].value); setIsOpen(true) }}>
         {userRole === "BRANCH_MANAGER" ? "إضافة مشرف" : "إضافة مستخدم"}
       </Button>
 
@@ -68,7 +76,7 @@ export function AddUserModal({ userRole, branches }: { userRole: string, branche
           {allowedRoles.length > 1 ? (
             <div className="space-y-1.5">
               <label className="text-sm font-medium">الدور</label>
-              <Select name="role" defaultValue={allowedRoles[0].value}>
+              <Select name="role" value={selectedRole} onValueChange={v => setSelectedRole(v)}>
                 <SelectTrigger className="w-full"><SelectValue placeholder="اختر الدور" /></SelectTrigger>
                 <SelectContent>
                   {allowedRoles.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
@@ -78,6 +86,12 @@ export function AddUserModal({ userRole, branches }: { userRole: string, branche
           ) : (
             <input type="hidden" name="role" value={allowedRoles[0].value} />
           )}
+
+          {/* قائمة المراحل التعليمية (اختيار متعدد) — تظهر للأدوار القابلة للتعيين فقط
+              (مدير قسم/مشرف). الإصلاح: كان النموذج ينشئ حسابات بلا مراحل فتولد بحالة
+              «يحتاج إلى تهيئة» ومعطّلة عن إنشاء التقييمات. التحقق النهائي دائمًا
+              على الخادم في createUser (مرحلة واحدة على الأقل إلزامية). */}
+          {showStages && <StageChecklist />}
 
           {/* إظهار قائمة الفروع لالمدير العام فقط */}
           {userRole === "SCHOOL_MANAGER" && (
